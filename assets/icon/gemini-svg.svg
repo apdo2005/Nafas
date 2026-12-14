@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14919B" />
+      <stop offset="50%" stop-color="#0D7377" />
+      <stop offset="100%" stop-color="#074449" />
+    </linearGradient>
+
+    
+    <radialGradient id="topGlow" cx="20%" cy="15%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="mintGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A7F3D0" />
+      <stop offset="100%" stop-color="#5EEAD4" />
+    </linearGradient>
+
+    
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#042A2E" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)" />
+  <rect width="512" height="512" rx="116" fill="url(#topGlow)" />
+
+  
+  <g filter="url(#softShadow)">
+    
+    <path d="M 122 152 C 122 122, 154 104, 182 112 C 178 142, 152 162, 122 152 Z" fill="url(#mintGrad)" />
+    <path d="M 126 149 C 142 138, 158 128, 174 118" fill="none" stroke="#0D7377" stroke-width="4" stroke-linecap="round" opacity="0.55" />
+
+    
+    <path d="M 150 192 H 250 A 34 34 0 1 0 226 134" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />
+
+    
+    <path d="M 114 258 H 356 A 42 42 0 1 0 330 183" fill="none" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <path d="M 158 324 H 296 A 36 36 0 1 1 274 388" fill="none" stroke="url(#mintGrad)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

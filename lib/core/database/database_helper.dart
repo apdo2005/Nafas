@@ -144,8 +144,48 @@ class DatabaseHelper {
     };
   }
 
+  // ---------------- Weekly / 14-day logs ----------------
+
+  /// بيرجع آخر 14 يوم من قراءات جودة الهوا وسجلات الأعراض لرسم الشارت والتقرير.
+  Future<WeeklyLogs> getWeeklyLogs() async {      
+    final db = await database;
+    final cutoff = DateTime.now().subtract(const Duration(days: 13));
+    final cutoffDate =
+        '${cutoff.year.toString().padLeft(4, '0')}-'
+        '${cutoff.month.toString().padLeft(2, '0')}-'
+        '${cutoff.day.toString().padLeft(2, '0')}';
+
+    final airRows = await db.query(
+      tableAirQuality,
+      where: 'date >= ?',
+      whereArgs: [cutoffDate],
+      orderBy: 'date ASC, hour ASC',
+    );
+    final symptomRows = await db.query(
+      tableSymptoms,
+      where: 'date >= ?',
+      whereArgs: [cutoffDate],
+      orderBy: 'date ASC',
+    );
+
+    return WeeklyLogs(
+      airQuality: airRows.map(AirQualityLog.fromMap).toList(),
+      symptoms: symptomRows.map(SymptomLog.fromMap).toList(),
+    );
+  }
+
   Future<void> close() async {
     await _db?.close();
     _db = null;
   }
+}
+
+class WeeklyLogs {
+  final List<AirQualityLog> airQuality;
+  final List<SymptomLog> symptoms;
+
+  const WeeklyLogs({
+    required this.airQuality,
+    required this.symptoms,
+  });
 }

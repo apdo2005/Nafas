@@ -52,6 +52,12 @@ class AiHealthService {
 
   // ---------------- Public API ----------------
 
+  /// بترجع true لو القراءة دي تعدّي حد الأمان لحالة المستخدم.
+  bool isDangerous(AirQualityLog log, String conditionType) {
+    final sens = _sensitivityFor(conditionType);
+    return _score(log, sens, 1.0) >= _dangerScore;
+  }
+
   DailyHealthAssessment assess({
     required String conditionType,
     required AirQualityLog current,
