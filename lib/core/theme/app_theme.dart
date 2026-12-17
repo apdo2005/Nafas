@@ -2,6 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/ai_health_service.dart';
+
+Color riskColorFor(
+  String level, {
+  Brightness brightness = Brightness.light,
+}) {
+  final isDark = brightness == Brightness.dark;
+  return switch (level) {
+    DailyHealthAssessment.danger =>
+      isDark ? const Color(0xFFF87171) : const Color(0xFFD32F2F),
+    DailyHealthAssessment.caution =>
+      isDark ? const Color(0xFFFBBF24) : const Color(0xFFF57C00),
+    _ => isDark ? const Color(0xFF4ADE80) : const Color(0xFF2E7D32),
+  };
+}
+
 class NafasColors extends ThemeExtension<NafasColors> {
   const NafasColors({
     required this.background,
@@ -146,11 +162,11 @@ class AppTheme {
   static const Color textSecondary = Color(0xFF647575);
   static const Color border = Color(0xFFE2ECEC);
 
-  static const Color safeGreen = Color(0xFF16A34A);
+  static const Color safeGreen = Color(0xFF2E7D32);
   static const Color safeBg = Color(0xFFDCFCE7);
-  static const Color cautionAmber = Color(0xFFD97706);
+  static const Color cautionAmber = Color(0xFFF57C00);
   static const Color cautionBg = Color(0xFFFEF3C7);
-  static const Color dangerRed = Color(0xFFDC2626);
+  static const Color dangerRed = Color(0xFFD32F2F);
   static const Color dangerBg = Color(0xFFFEE2E2);
 
   // Dark palette

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../core/services/ai_health_service.dart';
 import '../core/services/weather_service.dart';
 import '../core/theme/app_theme.dart';
 import '../models/health_models.dart';
+
+const _ai = AiHealthService();
 
 class HomeTopHeader extends StatelessWidget {
   const HomeTopHeader({super.key, required this.location});
@@ -147,9 +150,16 @@ class HomeBestTimeCard extends StatelessWidget {
 }
 
 class HomeHourlyCard extends StatelessWidget {
-  const HomeHourlyCard({super.key, required this.hours});
+  const HomeHourlyCard({
+    super.key,
+    required this.hours,
+    required this.conditionType,
+    this.lastFeelingLevel,
+  });
 
   final List<AirQualityLog> hours;
+  final String conditionType;
+  final int? lastFeelingLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +216,12 @@ class HomeHourlyCard extends StatelessWidget {
     required bool isNow,
   }) {
     final c = context.nafasColors;
-    final color = _aqiColor(c, log.aqi);
+    final risk = _ai.riskForReading(
+      log,
+      conditionType,
+      lastFeelingLevel: lastFeelingLevel,
+    );
+    final color = riskColorFor(risk, brightness: Theme.of(context).brightness);
     final h12 = log.hour % 12 == 0 ? 12 : log.hour % 12;
     final label = isNow ? 'الآن' : '$h12${log.hour < 12 ? 'ص' : 'م'}';
 
@@ -245,12 +260,6 @@ class HomeHourlyCard extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Color _aqiColor(NafasColors c, int aqi) {
-    if (aqi <= 50) return c.safe;
-    if (aqi <= 100) return c.caution;
-    return c.danger;
   }
 }
 
@@ -309,17 +318,46 @@ class HomeAdviceCard extends StatelessWidget {
 }
 
 class HomeMiniMetricsRow extends StatelessWidget {
-  const HomeMiniMetricsRow({super.key, required this.result});
+  const HomeMiniMetricsRow({
+    super.key,
+    required this.result,
+    required this.conditionType,
+    this.lastFeelingLevel,
+  });
 
   final AirQualityResult result;
+  final String conditionType;
+  final int? lastFeelingLevel;
 
   @override
   Widget build(BuildContext context) {
     final nc = context.nafasColors;
+    final brightness = Theme.of(context).brightness;
     final cur = result.current;
-    final aqiColor = cur.aqi <= 50
-        ? nc.safe
-        : (cur.aqi <= 100 ? nc.caution : nc.danger);
+    final aqiColor = riskColorFor(
+      _ai.riskForAqi(
+        cur.aqi,
+        conditionType,
+        lastFeelingLevel: lastFeelingLevel,
+      ),
+      brightness: brightness,
+    );
+    final pm25Color = riskColorFor(
+      _ai.riskForPm25(
+        cur.pm25,
+        conditionType,
+        lastFeelingLevel: lastFeelingLevel,
+      ),
+      brightness: brightness,
+    );
+    final no2Color = riskColorFor(
+      _ai.riskForNo2(
+        cur.no2,
+        conditionType,
+        lastFeelingLevel: lastFeelingLevel,
+      ),
+      brightness: brightness,
+    );
 
     return Row(
       children: [
@@ -330,7 +368,7 @@ class HomeMiniMetricsRow extends StatelessWidget {
             context,
             'PM2.5',
             cur.pm25.toStringAsFixed(0),
-            nc.caution,
+            pm25Color,
           ),
         ),
         const SizedBox(width: 8),
@@ -339,7 +377,7 @@ class HomeMiniMetricsRow extends StatelessWidget {
             context,
             'NO₂',
             cur.no2.toStringAsFixed(0),
-            nc.safe,
+            no2Color,
           ),
         ),
         const SizedBox(width: 8),

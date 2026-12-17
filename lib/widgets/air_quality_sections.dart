@@ -1,19 +1,34 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../core/services/ai_health_service.dart';
 import '../core/services/weather_service.dart';
 import '../core/theme/app_theme.dart';
 import '../models/health_models.dart';
 
+const _ai = AiHealthService();
+
 class AirQualityGaugeCard extends StatelessWidget {
-  const AirQualityGaugeCard({super.key, required this.current});
+  const AirQualityGaugeCard({
+    super.key,
+    required this.current,
+    required this.assessment,
+    required this.conditionType,
+  });
 
   final AirQualityLog current;
+  final DailyHealthAssessment assessment;
+  final String conditionType;
 
   @override
   Widget build(BuildContext context) {
     final c = context.nafasColors;
-    final color = _aqiColor(c, current.aqi);
+    final brightness = Theme.of(context).brightness;
+    final color = riskColorFor(assessment.riskLevel, brightness: brightness);
+    final pollutant = _ai.mainPollutant(current, conditionType);
+    final subtitle = pollutant == 'AQI'
+        ? 'مؤشر AQI الأوروبي: ${current.aqi}'
+        : 'مؤشر AQI الأوروبي: ${current.aqi} • العامل الأعلى لحالتك: $pollutant';
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -59,7 +74,7 @@ class AirQualityGaugeCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              current.statusText,
+              assessment.riskLevel,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
@@ -69,7 +84,8 @@ class AirQualityGaugeCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'مؤشر جودة الهواء الأوروبي الحالي (European AQI)',
+            subtitle,
+            textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: c.textSecondary),
           ),
         ],
@@ -83,14 +99,29 @@ class AirQualityPollutantGrid extends StatelessWidget {
     super.key,
     required this.current,
     required this.extras,
+    required this.conditionType,
+    this.lastFeelingLevel,
   });
 
   final AirQualityLog current;
   final WeatherExtras extras;
+  final String conditionType;
+  final int? lastFeelingLevel;
 
   @override
   Widget build(BuildContext context) {
     final c = context.nafasColors;
+    final brightness = Theme.of(context).brightness;
+    final pm25Risk = _ai.riskForPm25(
+      current.pm25,
+      conditionType,
+      lastFeelingLevel: lastFeelingLevel,
+    );
+    final no2Risk = _ai.riskForNo2(
+      current.no2,
+      conditionType,
+      lastFeelingLevel: lastFeelingLevel,
+    );
 
     return Column(
       children: [
@@ -101,8 +132,8 @@ class AirQualityPollutantGrid extends StatelessWidget {
                 context,
                 title: 'PM2.5',
                 value: '${current.pm25.toStringAsFixed(1)} µg/m³',
-                badge: current.pm25 > 25 ? 'أعلى من الآمن' : 'داخل الآمن',
-                badgeColor: current.pm25 > 25 ? c.caution : c.safe,
+                badge: pm25Risk,
+                badgeColor: riskColorFor(pm25Risk, brightness: brightness),
               ),
             ),
             const SizedBox(width: 10),
@@ -111,8 +142,8 @@ class AirQualityPollutantGrid extends StatelessWidget {
                 context,
                 title: 'NO₂',
                 value: '${current.no2.toStringAsFixed(1)} µg/m³',
-                badge: current.no2 > 120 ? 'مرتفع' : 'داخل الآمن',
-                badgeColor: current.no2 > 120 ? c.caution : c.safe,
+                badge: no2Risk,
+                badgeColor: riskColorFor(no2Risk, brightness: brightness),
               ),
             ),
           ],
@@ -196,13 +227,21 @@ class AirQualityPollutantGrid extends StatelessWidget {
 }
 
 class AirQualityHourlyChart extends StatelessWidget {
-  const AirQualityHourlyChart({super.key, required this.hourly});
+  const AirQualityHourlyChart({
+    super.key,
+    required this.hourly,
+    required this.conditionType,
+    this.lastFeelingLevel,
+  });
 
   final List<AirQualityLog> hourly;
+  final String conditionType;
+  final int? lastFeelingLevel;
 
   @override
   Widget build(BuildContext context) {
     final c = context.nafasColors;
+    final brightness = Theme.of(context).brightness;
     final spots = [
       for (var i = 0; i < hourly.length; i++)
         FlSpot(i.toDouble(), hourly[i].aqi.toDouble()),
@@ -280,12 +319,27 @@ class AirQualityHourlyChart extends StatelessWidget {
                   LineChartBarData(
                     spots: spots,
                     isCurved: true,
-                    color: c.caution,
+                    color: c.accent,
                     barWidth: 3,
-                    dotData: const FlDotData(show: true),
+                    dotData: FlDotData(
+                      show: true,
+                      getDotPainter: (spot, percent, barData, index) {
+                        final risk = _ai.riskForReading(
+                          hourly[index],
+                          conditionType,
+                          lastFeelingLevel: lastFeelingLevel,
+                        );
+                        return FlDotCirclePainter(
+                          radius: 4.5,
+                          color: riskColorFor(risk, brightness: brightness),
+                          strokeWidth: 1.5,
+                          strokeColor: c.surface,
+                        );
+                      },
+                    ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: c.caution.withValues(alpha: 0.14),
+                      color: c.accent.withValues(alpha: 0.14),
                     ),
                   ),
                 ],
@@ -299,9 +353,16 @@ class AirQualityHourlyChart extends StatelessWidget {
 }
 
 class AirQualityFiveDaysCard extends StatelessWidget {
-  const AirQualityFiveDaysCard({super.key, required this.days});
+  const AirQualityFiveDaysCard({
+    super.key,
+    required this.days,
+    required this.conditionType,
+    this.lastFeelingLevel,
+  });
 
   final List<DailyForecast> days;
+  final String conditionType;
+  final int? lastFeelingLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -341,7 +402,13 @@ class AirQualityFiveDaysCard extends StatelessWidget {
     required bool isToday,
   }) {
     final c = context.nafasColors;
-    final color = _aqiColor(c, day.avgAqi);
+    final brightness = Theme.of(context).brightness;
+    final risk = _ai.riskForAqi(
+      day.avgAqi,
+      conditionType,
+      lastFeelingLevel: lastFeelingLevel,
+    );
+    final color = riskColorFor(risk, brightness: brightness);
     final label = isToday ? 'النهاردة' : day.date.substring(5);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
@@ -366,7 +433,7 @@ class AirQualityFiveDaysCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            day.statusText,
+            risk,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 10, color: c.textSecondary),
@@ -452,10 +519,4 @@ class _MeaningRow extends StatelessWidget {
       ],
     );
   }
-}
-
-Color _aqiColor(NafasColors c, int aqi) {
-  if (aqi <= 50) return c.safe;
-  if (aqi <= 100) return c.caution;
-  return c.danger;
 }

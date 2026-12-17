@@ -57,7 +57,8 @@ class AirQualityScreen extends StatelessWidget {
               );
             }
 
-            final result = (state as AirQualityLoaded).result;
+            final loaded = state as AirQualityLoaded;
+            final result = loaded.result;
             final hourly = [result.current, ...result.next24Hours]
                 .take(8)
                 .toList();
@@ -65,16 +66,30 @@ class AirQualityScreen extends StatelessWidget {
             return ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
               children: [
-                AirQualityGaugeCard(current: result.current),
+                AirQualityGaugeCard(
+                  current: result.current,
+                  assessment: loaded.assessment,
+                  conditionType: loaded.conditionType,
+                ),
                 const SizedBox(height: 14),
                 AirQualityPollutantGrid(
                   current: result.current,
                   extras: result.extras,
+                  conditionType: loaded.conditionType,
+                  lastFeelingLevel: loaded.lastFeelingLevel,
                 ),
                 const SizedBox(height: 14),
-                AirQualityHourlyChart(hourly: hourly),
+                AirQualityHourlyChart(
+                  hourly: hourly,
+                  conditionType: loaded.conditionType,
+                  lastFeelingLevel: loaded.lastFeelingLevel,
+                ),
                 const SizedBox(height: 14),
-                AirQualityFiveDaysCard(days: result.extras.next5Days),
+                AirQualityFiveDaysCard(
+                  days: result.extras.next5Days,
+                  conditionType: loaded.conditionType,
+                  lastFeelingLevel: loaded.lastFeelingLevel,
+                ),
                 const SizedBox(height: 14),
                 const AirQualityMeaningCard(),
               ],

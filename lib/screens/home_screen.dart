@@ -91,11 +91,19 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   HomeBestTimeCard(bestTime: assessment.bestTimeToGoOut),
                   const SizedBox(height: 14),
-                  HomeHourlyCard(hours: hourlyPreview),
+                  HomeHourlyCard(
+                    hours: hourlyPreview,
+                    conditionType: loaded.conditionType,
+                    lastFeelingLevel: loaded.lastFeelingLevel,
+                  ),
                   const SizedBox(height: 14),
                   HomeAdviceCard(advice: assessment.onePracticalAdvice),
                   const SizedBox(height: 14),
-                  HomeMiniMetricsRow(result: result),
+                  HomeMiniMetricsRow(
+                    result: result,
+                    conditionType: loaded.conditionType,
+                    lastFeelingLevel: loaded.lastFeelingLevel,
+                  ),
                   const SizedBox(height: 14),
                   HomeQuickCheckinCard(
                     onOpenCheckin: ({initialFeelingLevel}) {

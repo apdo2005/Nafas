@@ -58,6 +58,63 @@ class AiHealthService {
     return _score(log, sens, 1.0) >= _dangerScore;
   }
 
+  String _levelFromScore(double score) {
+    if (score >= _dangerScore) return DailyHealthAssessment.danger;
+    if (score >= _cautionScore) return DailyHealthAssessment.caution;
+    return DailyHealthAssessment.safe;
+  }
+
+  String riskForReading(
+    AirQualityLog log,
+    String conditionType, {
+    int? lastFeelingLevel,
+  }) {
+    final sens = _sensitivityFor(conditionType);
+    final factor = _symptomFactor(lastFeelingLevel);
+    return _levelFromScore(_score(log, sens, factor));
+  }
+
+  String riskForAqi(
+    num aqi,
+    String conditionType, {
+    int? lastFeelingLevel,
+  }) {
+    final sens = _sensitivityFor(conditionType);
+    final factor = _symptomFactor(lastFeelingLevel);
+    return _levelFromScore((aqi / sens.aqiLimit) * factor);
+  }
+
+  String riskForPm25(
+    double pm25,
+    String conditionType, {
+    int? lastFeelingLevel,
+  }) {
+    final sens = _sensitivityFor(conditionType);
+    final factor = _symptomFactor(lastFeelingLevel);
+    return _levelFromScore((pm25 / sens.pm25Limit) * factor);
+  }
+
+  String riskForNo2(
+    double no2,
+    String conditionType, {
+    int? lastFeelingLevel,
+  }) {
+    final sens = _sensitivityFor(conditionType);
+    final factor = _symptomFactor(lastFeelingLevel);
+    return _levelFromScore((no2 / sens.no2Limit) * factor);
+  }
+
+  String mainPollutant(AirQualityLog log, String conditionType) {
+    final sens = _sensitivityFor(conditionType);
+    final pmRatio = log.pm25 / sens.pm25Limit;
+    final no2Ratio = log.no2 / sens.no2Limit;
+    final aqiRatio = log.aqi / sens.aqiLimit;
+
+    if (pmRatio >= no2Ratio && pmRatio >= aqiRatio) return 'PM2.5';
+    if (no2Ratio >= pmRatio && no2Ratio >= aqiRatio) return 'NO2';
+    return 'AQI';
+  }
+
   DailyHealthAssessment assess({
     required String conditionType,
     required AirQualityLog current,
@@ -295,6 +352,9 @@ class AiHealthService {
     AirQualityLog peak,
   ) {
     final r = risk == DailyHealthAssessment.safe ? current : peak;
+    final isPeak = r.date != current.date || r.hour != current.hour;
+    final whenLabel =
+        isPeak ? 'في ذروة اليوم (${_formatHour(r.hour)})' : 'النهاردة';
     final pmRatio = r.pm25 / s.pm25Limit;
     final no2Ratio = r.no2 / s.no2Limit;
     final aqiRatio = r.aqi / s.aqiLimit;
@@ -302,21 +362,21 @@ class AiHealthService {
     final String cause;
     if (max(aqiRatio, max(pmRatio, no2Ratio)) < 0.5) {
       cause =
-          'الهوا النهاردة نضيف نسبياً (AQI ${r.aqi}) والرياح بتشتت الملوثات كويس.';
+          'الهوا $whenLabel نضيف نسبياً (AQI ${r.aqi}) والرياح بتشتت الملوثات كويس.';
     } else if (no2Ratio > pmRatio) {
       cause =
-          'نسبة ثاني أكسيد النيتروجين عالية (${r.no2.toStringAsFixed(0)} µg/m³) ودي جاية من عوادم العربيات، وبتزيد وقت الزحمة الصبح وبالليل.';
+          'نسبة ثاني أكسيد النيتروجين عالية $whenLabel (${r.no2.toStringAsFixed(0)} µg/m³) ودي جاية من عوادم العربيات، وبتزيد وقت الزحمة الصبح وبالليل.';
     } else {
       final pm = r.pm25.toStringAsFixed(0);
       cause = switch (season) {
         _Season.winter =>
-          'الهوا النهاردة محمّل بذرات دقيقة (PM2.5 = $pm) بسبب سكون الرياح في الشتا، والهوا البارد بيحبس الدخان والتراب قريب من الأرض.',
+          'الهوا $whenLabel محمّل بذرات دقيقة (PM2.5 = $pm) بسبب سكون الرياح في الشتا، والهوا البارد بيحبس الدخان والتراب قريب من الأرض.',
         _Season.spring =>
-          'الهوا محمّل بذرات دقيقة (PM2.5 = $pm) بسبب التراب اللي بتشيله رياح الربيع والخماسين.',
+          'الهوا $whenLabel محمّل بذرات دقيقة (PM2.5 = $pm) بسبب التراب اللي بتشيله رياح الربيع والخماسين.',
         _Season.summer =>
-          'الهوا محمّل بذرات دقيقة (PM2.5 = $pm) بسبب الحر والتراب العالق مع قلة الأمطار.',
+          'الهوا $whenLabel محمّل بذرات دقيقة (PM2.5 = $pm) بسبب الحر والتراب العالق مع قلة الأمطار.',
         _Season.autumn =>
-          'الهوا محمّل بذرات دقيقة (PM2.5 = $pm) غالباً بسبب حرق المخلفات الزراعية وسكون الهوا بالليل.',
+          'الهوا $whenLabel محمّل بذرات دقيقة (PM2.5 = $pm) غالباً بسبب حرق المخلفات الزراعية وسكون الهوا بالليل.',
       };
     }
 
