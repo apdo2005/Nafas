@@ -1,367 +1,181 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../core/database/database_helper.dart';
-import '../core/services/pdf_service.dart';
 import '../core/theme/app_theme.dart';
-import '../models/health_models.dart';
+import '../cubits/air_quality/air_quality_cubit.dart';
+import '../cubits/analytics/analytics_cubit.dart';
+import '../cubits/analytics/analytics_state.dart';
+import '../cubits/profile/profile_cubit.dart';
+import '../cubits/profile/profile_state.dart';
+import '../cubits/theme/theme_cubit.dart';
+import '../widgets/profile_sections.dart';
 
-class ProfileReportsScreen extends StatefulWidget {
-  const ProfileReportsScreen({super.key, this.onDataChanged});
+class ProfileReportsScreen extends StatelessWidget {
+  const ProfileReportsScreen({super.key});
 
-  final VoidCallback? onDataChanged;
-
-  @override
-  State<ProfileReportsScreen> createState() => _ProfileReportsScreenState();
-}
-
-class _ProfileReportsScreenState extends State<ProfileReportsScreen> {
-  final PdfService _pdfService = const PdfService();
-
-  String _conditionType = 'asthma';
-  Map<String, int> _stats = const {'badAirDays': 0, 'sickDays': 0};
-  WeeklyLogs _logs = const WeeklyLogs(airQuality: [], symptoms: []);
-  bool _loading = true;
-  bool _busyPdf = false;
-  bool _busyDemo = false;
-
-  static const _conditions = [
-    (value: 'asthma', label: 'ربو'),
-    (value: 'chest', label: 'حساسية صدر'),
-    (value: 'allergy', label: 'حساسية أنف'),
-    (value: 'heart', label: 'أمراض قلب'),
-    (value: 'healthy', label: 'لا أعاني من أي حالة'),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    final profile = await DatabaseHelper.instance.getUserProfile();
-    final stats = await DatabaseHelper.instance.getCorrelationStats();
-    final logs = await DatabaseHelper.instance.getWeeklyLogs();
-    if (!mounted) return;
-    setState(() {
-      _conditionType = profile?.conditionType ?? 'asthma';
-      _stats = stats;
-      _logs = logs;
-      _loading = false;
-    });
-  }
-
-  Future<void> _changeCondition() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppTheme.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'تعديل الحالة الصحية',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              for (final c in _conditions) ...[
-                ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  tileColor: Colors.white,
-                  title: Text(c.label),
-                  trailing: _conditionType == c.value
-                      ? const Icon(
-                          Icons.check_circle_rounded,
-                          color: AppTheme.primary,
-                        )
-                      : null,
-                  onTap: () => Navigator.of(context).pop(c.value),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (selected != null && selected != _conditionType) {
-      await DatabaseHelper.instance.saveUserProfile(selected);
-      await _loadData();
-      widget.onDataChanged?.call();
-    }
-  }
-
-  Future<void> _previewPdf() async {
-    setState(() => _busyPdf = true);
-    try {
-      await _loadData();
-      await _pdfService.previewReport(
-        conditionType: _conditionType,
-        correlationStats: _stats,
-        airQualityLogs: _logs.airQuality,
-        symptomLogs: _logs.symptoms,
-      );
-    } finally {
-      if (mounted) setState(() => _busyPdf = false);
-    }
-  }
-
-  Future<void> _sharePdf() async {
-    setState(() => _busyPdf = true);
-    try {
-      await _loadData();
-      await _pdfService.shareReport(
-        conditionType: _conditionType,
-        correlationStats: _stats,
-        airQualityLogs: _logs.airQuality,
-        symptomLogs: _logs.symptoms,
-      );
-    } finally {
-      if (mounted) setState(() => _busyPdf = false);
-    }
-  }
-
-  Future<void> _seedDemoData() async {
-    if (_busyDemo) return;
-    setState(() => _busyDemo = true);
-
-    final db = DatabaseHelper.instance;
-    final today = DateTime.now();
-
-    final demoDays = [
-      (aqi: 42, pm25: 16.0, no2: 40.0, status: 'متوسط', feeling: SymptomLog.good, notes: 'التنفس طبيعي'),
-      (aqi: 112, pm25: 58.0, no2: 145.0, status: 'خطير', feeling: SymptomLog.bad, notes: 'كحة وضيق تنفس مع الأتربة'),
-      (aqi: 74, pm25: 34.0, no2: 95.0, status: 'سيئ', feeling: SymptomLog.moderate, notes: 'عطس خفيف الصبح'),
-      (aqi: 126, pm25: 66.0, no2: 160.0, status: 'خطير', feeling: SymptomLog.bad, notes: 'احتقان الأنف وصعوبة في المجهود'),
-      (aqi: 38, pm25: 14.0, no2: 35.0, status: 'كويس', feeling: SymptomLog.good, notes: 'يوم هادئ والهوا نضيف'),
-      (aqi: 108, pm25: 52.0, no2: 135.0, status: 'خطير', feeling: SymptomLog.bad, notes: 'نهجان بالليل واحتجت البخاخة'),
-      (aqi: 62, pm25: 28.0, no2: 88.0, status: 'سيئ', feeling: SymptomLog.moderate, notes: 'إزعاج بسيط وقت الظهيرة'),
-    ];
-
-    for (var i = 0; i < demoDays.length; i++) {
-      final dt = today.subtract(Duration(days: 6 - i));
-      final dateStr =
-          '${dt.year.toString().padLeft(4, '0')}-'
-          '${dt.month.toString().padLeft(2, '0')}-'
-          '${dt.day.toString().padLeft(2, '0')}';
-      final d = demoDays[i];
-
-      if (!await db.hasAirQualityReading(dateStr, 12)) {
-        await db.insertAirQuality(
-          AirQualityLog(
-            date: dateStr,
-            hour: 12,
-            aqi: d.aqi,
-            pm25: d.pm25,
-            no2: d.no2,
-            statusText: d.status,
-          ),
-        );
+  Future<void> _changeCondition(
+    BuildContext context,
+    String currentCondition,
+  ) async {
+    final selected = await showConditionPickerSheet(context, currentCondition);
+    if (selected != null && selected != currentCondition && context.mounted) {
+      await context.read<ProfileCubit>().saveCondition(selected);
+      if (context.mounted) {
+        context.read<AirQualityCubit>().updateConditionAndReassess(selected);
       }
-
-      await db.upsertSymptom(
-        SymptomLog(
-          date: dateStr,
-          feelingLevel: d.feeling,
-          notes: d.notes,
-        ),
-      );
     }
-
-    await _loadData();
-    widget.onDataChanged?.call();
-
-    if (!mounted) return;
-    setState(() => _busyDemo = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('تم إضافة بيانات آخر 7 أيام بنجاح! تقدر تشوف الشارت والـ PDF دلوقتي.'),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.nafasColors;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('حسابي والتقارير')),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppTheme.primary),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-              children: [
-                _buildConditionCard(),
-                const SizedBox(height: 14),
-                _buildPdfHeroCard(),
-                const SizedBox(height: 14),
-                _buildInfoNote(),
-                const SizedBox(height: 24),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: _busyDemo ? null : _seedDemoData,
-                    icon: const Icon(Icons.science_outlined, size: 18),
-                    label: Text(
-                      _busyDemo
-                          ? 'جاري إضافة البيانات...'
-                          : 'إضافة بيانات تجريبية (Demo Data)',
-                      style: const TextStyle(fontSize: 12),
+      body: BlocListener<ProfileCubit, ProfileState>(
+        listenWhen: (prev, curr) =>
+            curr is ProfileLoaded && curr.demoMessage != null,
+        listener: (context, state) {
+          if (state is ProfileLoaded && state.demoMessage != null) {
+            context.read<AnalyticsCubit>().loadAnalytics();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.demoMessage!)),
+            );
+          }
+        },
+        child: BlocBuilder<ProfileCubit, ProfileState>(
+          builder: (context, profileState) {
+            if (profileState is! ProfileLoaded) {
+              return Center(
+                child: CircularProgressIndicator(color: c.primary),
+              );
+            }
+
+            final conditionType = profileState.profile.conditionType;
+
+            return BlocBuilder<AnalyticsCubit, AnalyticsState>(
+              builder: (context, analyticsState) {
+                final stats = analyticsState is AnalyticsLoaded
+                    ? analyticsState.stats
+                    : const {'badAirDays': 0, 'sickDays': 0};
+                final busyPdf = analyticsState is AnalyticsLoaded
+                    ? analyticsState.busyPdf
+                    : false;
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+                  children: [
+                    ProfileConditionCard(
+                      conditionType: conditionType,
+                      onEdit: () => _changeCondition(context, conditionType),
                     ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.textSecondary,
+                    const SizedBox(height: 14),
+                    const _DarkModeSwitchCard(),
+                    const SizedBox(height: 14),
+                    ProfilePdfCard(
+                      badAirDays: stats['badAirDays'] ?? 0,
+                      sickDays: stats['sickDays'] ?? 0,
+                      busyPdf: busyPdf,
+                      onPreview: () => context
+                          .read<AnalyticsCubit>()
+                          .previewPdf(conditionType),
+                      onShare: () => context
+                          .read<AnalyticsCubit>()
+                          .sharePdf(conditionType),
                     ),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildConditionCard() {
-    final label = _conditions
-        .firstWhere(
-          (c) => c.value == _conditionType,
-          orElse: () => (value: _conditionType, label: _conditionType),
-        )
-        .label;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryLight,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.health_and_safety_outlined,
-              color: AppTheme.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'الحالة الصحية الحالية',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton(
-            onPressed: _changeCondition,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.primary,
-              side: const BorderSide(color: AppTheme.primary),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: const Text('تعديل'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPdfHeroCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0D7377), Color(0xFF0A5A5D)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
+                    const SizedBox(height: 14),
+                    const _PdfInfoNote(),
+                    const SizedBox(height: 24),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: profileState.busyDemo
+                            ? null
+                            : () => context.read<ProfileCubit>().seedDemoData(),
+                        icon: const Icon(Icons.science_outlined, size: 18),
+                        label: Text(
+                          profileState.busyDemo
+                              ? 'جاري إضافة البيانات...'
+                              : 'إضافة بيانات تجريبية (Demo Data)',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
         ),
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'تقرير طبي جاهز للطبيب',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'يضم حالتك الصحية وإحصائية الارتباط (${_stats['badAirDays']} أيام هواء سيئ / ${_stats['sickDays']} أيام أعراض) وسجل آخر 7 أيام.',
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: _busyPdf ? null : _previewPdf,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppTheme.primary,
-            ),
-            icon: const Icon(Icons.picture_as_pdf_rounded),
-            label: Text(
-              _busyPdf ? 'جاري التجهيز...' : 'أنشئ التقرير الطبي (PDF)',
-            ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _busyPdf ? null : _sharePdf,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Colors.white54),
-              minimumSize: const Size(double.infinity, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-              ),
-            ),
-            icon: const Icon(Icons.share_rounded),
-            label: const Text('مشاركة التقرير'),
-          ),
-        ],
       ),
     );
   }
+}
 
-  Widget _buildInfoNote() {
+class _DarkModeSwitchCard extends StatelessWidget {
+  const _DarkModeSwitchCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nafasColors;
+    final isDark = context.watch<ThemeCubit>().state == ThemeMode.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: c.border),
+      ),
+      child: SwitchListTile(
+        value: isDark,
+        onChanged: (value) => context.read<ThemeCubit>().toggleTheme(value),
+        activeThumbColor: c.accent,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        secondary: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: c.primarySoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+            color: c.accent,
+          ),
+        ),
+        title: const Text(
+          'الوضع الليلي',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text(
+          isDark ? 'مفعّل' : 'مغلق (الوضع الفاتح)',
+          style: TextStyle(fontSize: 12, color: c.textSecondary),
+        ),
+      ),
+    );
+  }
+}
+
+class _PdfInfoNote extends StatelessWidget {
+  const _PdfInfoNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.nafasColors;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.primaryLight,
+        color: c.primarySoft,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.verified_user_outlined, color: AppTheme.primary),
-          SizedBox(width: 10),
-          Expanded(
+          Icon(Icons.verified_user_outlined, color: c.accent),
+          const SizedBox(width: 10),
+          const Expanded(
             child: Text(
               'التقرير بيطلع بصيغة PDF منظّمة وباللغة العربية تقدر تشاركها مع دكتورك.',
               style: TextStyle(fontSize: 13),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/theme/app_theme.dart';
+import '../cubits/air_quality/air_quality_cubit.dart';
+import '../cubits/analytics/analytics_cubit.dart';
 import '../widgets/symptom_checkin_sheet.dart';
 import 'air_quality_screen.dart';
 import 'analytics_screen.dart';
@@ -15,40 +18,34 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  final GlobalKey<HomeScreenState> _homeKey = GlobalKey<HomeScreenState>();
-  final GlobalKey<AnalyticsScreenState> _analyticsKey =
-      GlobalKey<AnalyticsScreenState>();
   int _selectedIndex = 0;
 
-  late final List<Widget> _pages = [
-    HomeScreen(key: _homeKey),
-    const AirQualityScreen(),
-    AnalyticsScreen(key: _analyticsKey),
-    ProfileReportsScreen(onDataChanged: _refreshAnalytics),
+  static const List<Widget> _pages = [
+    HomeScreen(),
+    AirQualityScreen(),
+    AnalyticsScreen(),
+    ProfileReportsScreen(),
   ];
 
-  void _refreshAnalytics() {
-    _analyticsKey.currentState?.refresh();
-  }
-
-  Future<void> _openCheckin() async {
-    final feeling = await SymptomCheckinSheet.show(context);
-    if (feeling != null) {
-      _homeKey.currentState?.updateFeelingAndReassess(feeling);
-      _refreshAnalytics();
-    }
+  @override
+  void initState() {
+    super.initState();
+    context.read<AirQualityCubit>().loadAirQuality();
+    context.read<AnalyticsCubit>().loadAnalytics();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.nafasColors;
+
     return Scaffold(
       body: IndexedStack(
         index: _selectedIndex,
         children: _pages,
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _openCheckin,
-        backgroundColor: AppTheme.primary,
+        onPressed: () => SymptomCheckinSheet.show(context),
+        backgroundColor: c.primary,
         foregroundColor: Colors.white,
         elevation: 4,
         shape: const CircleBorder(),
@@ -57,8 +54,8 @@ class _MainShellState extends State<MainShell> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
-        color: Colors.white,
-        surfaceTintColor: Colors.white,
+        color: c.surface,
+        surfaceTintColor: c.surface,
         shape: const CircularNotchedRectangle(),
         notchMargin: 8,
         elevation: 8,
@@ -80,15 +77,16 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _navItem(int index, IconData icon, String label) {
+    final c = context.nafasColors;
     final active = _selectedIndex == index;
-    final color = active ? AppTheme.primary : AppTheme.textSecondary;
+    final color = active ? c.accent : c.textSecondary;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () {
         setState(() => _selectedIndex = index);
         if (index == 2) {
-          _refreshAnalytics();
+          context.read<AnalyticsCubit>().loadAnalytics();
         }
       },
       child: Padding(

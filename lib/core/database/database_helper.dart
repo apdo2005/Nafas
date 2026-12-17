@@ -8,11 +8,12 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'nafas.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   static const tableUserProfile = 'user_profile';
   static const tableAirQuality = 'air_quality_logs';
   static const tableSymptoms = 'symptom_logs';
+  static const tableAppSettings = 'app_settings';
 
   /// التطبيق فيه مستخدم واحد، فبنثبت الـ id بتاعه.
   static const _profileId = 1;
@@ -23,7 +24,12 @@ class DatabaseHelper {
 
   Future<Database> _open() async {
     final path = join(await getDatabasesPath(), _dbName);
-    return openDatabase(path, version: _dbVersion, onCreate: _onCreate);
+    return openDatabase(
+      path,
+      version: _dbVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -57,6 +63,47 @@ class DatabaseHelper {
         notes         TEXT
       )
     ''');
+
+    await _createSettingsTable(db);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await _createSettingsTable(db);
+    }
+  }
+
+  Future<void> _createSettingsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $tableAppSettings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  // ---------------- App settings ----------------
+
+  Future<bool> getBoolSetting(String key, {bool defaultValue = false}) async {
+    final db = await database;
+    final rows = await db.query(
+      tableAppSettings,
+      columns: ['value'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return defaultValue;
+    return rows.first['value'] == 'true';
+  }
+
+  Future<void> setBoolSetting(String key, bool value) async {
+    final db = await database;
+    await db.insert(
+      tableAppSettings,
+      {'key': key, 'value': value ? 'true' : 'false'},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   // ---------------- User profile ----------------

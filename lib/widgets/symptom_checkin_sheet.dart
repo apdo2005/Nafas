@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../core/database/database_helper.dart';
 import '../core/theme/app_theme.dart';
+import '../cubits/air_quality/air_quality_cubit.dart';
+import '../cubits/analytics/analytics_cubit.dart';
+import '../cubits/symptoms/symptoms_cubit.dart';
+import '../cubits/symptoms/symptoms_state.dart';
 import '../models/health_models.dart';
 
 class SymptomCheckinSheet extends StatefulWidget {
@@ -9,12 +13,12 @@ class SymptomCheckinSheet extends StatefulWidget {
 
   final int? initialFeelingLevel;
 
-  /// يفتح نافذة تسجيل الأعراض ويرجع مستوى الإحساس (1 أو 2 أو 3) لو المستخدم حفظ.
-  static Future<int?> show(
+  /// يفتح نافذة تسجيل الأعراض.
+  static Future<void> show(
     BuildContext context, {
     int? initialFeelingLevel,
   }) {
-    return showModalBottomSheet<int>(
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -33,40 +37,12 @@ class _SymptomCheckinSheetState extends State<SymptomCheckinSheet> {
   late int _feelingLevel;
   final Set<String> _selectedSymptoms = {};
   final TextEditingController _notesController = TextEditingController();
-  bool _saving = false;
 
   static const _symptomTags = [
     'كحة',
     'ضيق تنفس',
     'عطس',
     'احتقان الأنف',
-  ];
-
-  static const _feelingOptions = [
-    (
-      level: SymptomLog.good,
-      title: 'كويس',
-      subtitle: 'نفسي حلوة ومفيش إزعاج',
-      icon: Icons.sentiment_satisfied_alt_rounded,
-      color: AppTheme.safeGreen,
-      bg: AppTheme.safeBg,
-    ),
-    (
-      level: SymptomLog.moderate,
-      title: 'متوسط',
-      subtitle: 'فيه شوية إزعاج بس ماشي الحال',
-      icon: Icons.sentiment_neutral_rounded,
-      color: AppTheme.cautionAmber,
-      bg: AppTheme.cautionBg,
-    ),
-    (
-      level: SymptomLog.bad,
-      title: 'تعبان',
-      subtitle: 'صدري أو أنفي مضايقني',
-      icon: Icons.sentiment_dissatisfied_rounded,
-      color: AppTheme.dangerRed,
-      bg: AppTheme.dangerBg,
-    ),
   ];
 
   @override
@@ -81,207 +57,229 @@ class _SymptomCheckinSheetState extends State<SymptomCheckinSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-
-    final now = DateTime.now();
-    final today =
-        '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
-
-    final parts = <String>[
-      if (_selectedSymptoms.isNotEmpty) _selectedSymptoms.join('، '),
-      if (_notesController.text.trim().isNotEmpty)
-        _notesController.text.trim(),
-    ];
-
-    final log = SymptomLog(
-      date: today,
+  void _save() {
+    context.read<SymptomsCubit>().saveSymptom(
       feelingLevel: _feelingLevel,
-      notes: parts.isEmpty ? null : parts.join(' - '),
+      selectedSymptoms: _selectedSymptoms,
+      notesText: _notesController.text,
+      airQualityCubit: context.read<AirQualityCubit>(),
+      analyticsCubit: context.read<AnalyticsCubit>(),
     );
-
-    await DatabaseHelper.instance.upsertSymptom(log);
-
-    if (!mounted) return;
-    Navigator.of(context).pop(_feelingLevel);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.nafasColors;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppTheme.background,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    final feelingOptions = [
+      (
+        level: SymptomLog.good,
+        title: 'كويس',
+        subtitle: 'نفسي حلوة ومفيش إزعاج',
+        icon: Icons.sentiment_satisfied_alt_rounded,
+        color: c.safe,
+        bg: c.safeBg,
       ),
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      (
+        level: SymptomLog.moderate,
+        title: 'متوسط',
+        subtitle: 'فيه شوية إزعاج بس ماشي الحال',
+        icon: Icons.sentiment_neutral_rounded,
+        color: c.caution,
+        bg: c.cautionBg,
+      ),
+      (
+        level: SymptomLog.bad,
+        title: 'تعبان',
+        subtitle: 'صدري أو أنفي مضايقني',
+        icon: Icons.sentiment_dissatisfied_rounded,
+        color: c.danger,
+        bg: c.dangerBg,
+      ),
+    ];
+
+    return BlocConsumer<SymptomsCubit, SymptomsState>(
+      listener: (context, state) {
+        if (state is SymptomsSaved) {
+          Navigator.of(context).pop();
+        } else if (state is SymptomsError) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(state.message)),
+          );
+        }
+      },
+      builder: (context, state) {
+        final saving = state is SymptomsSaving;
+
+        return Container(
+          decoration: BoxDecoration(
+            color: c.background,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'تسجيل حالتك',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: AppTheme.border),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'تسجيل حالتك',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                      style: IconButton.styleFrom(
+                        backgroundColor: c.surface,
+                        side: BorderSide(color: c.border),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'عامل إيه النهاردة؟',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'اختار إحساسك، وتقدر تضيف أعراض لو حابب',
+                  style: TextStyle(fontSize: 13, color: c.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                for (final opt in feelingOptions) ...[
+                  _buildFeelingCard(context, opt),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 6),
+                const Text(
+                  'عندك أي عرض؟ (اختياري)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: _symptomTags.map((tag) {
+                    final selected = _selectedSymptoms.contains(tag);
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        setState(() {
+                          if (selected) {
+                            _selectedSymptoms.remove(tag);
+                          } else {
+                            _selectedSymptoms.add(tag);
+                          }
+                        });
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? c.primarySoft : c.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: selected ? c.accent : c.border,
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              selected
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              size: 18,
+                              color: selected ? c.accent : c.textSecondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              tag,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected ? c.accent : c.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _notesController,
+                  maxLines: 2,
+                  decoration: InputDecoration(
+                    hintText: 'ملاحظات (اختياري)',
+                    hintStyle: TextStyle(color: c.textSecondary),
+                    filled: true,
+                    fillColor: c.surface,
+                    contentPadding: const EdgeInsets.all(14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: c.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: c.accent, width: 1.5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: saving ? null : _save,
+                  child: saving
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('احفظ حالتك'),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'عامل إيه النهاردة؟',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'اختار إحساسك، وتقدر تضيف أعراض لو حابب',
-              style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-            ),
-            const SizedBox(height: 14),
-            for (final opt in _feelingOptions) ...[
-              _buildFeelingCard(opt),
-              const SizedBox(height: 10),
-            ],
-            const SizedBox(height: 6),
-            const Text(
-              'عندك أي عرض؟ (اختياري)',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: _symptomTags.map((tag) {
-                final selected = _selectedSymptoms.contains(tag);
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () {
-                    setState(() {
-                      if (selected) {
-                        _selectedSymptoms.remove(tag);
-                      } else {
-                        _selectedSymptoms.add(tag);
-                      }
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? AppTheme.primaryLight : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: selected ? AppTheme.primary : AppTheme.border,
-                        width: selected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          selected
-                              ? Icons.check_circle_rounded
-                              : Icons.circle_outlined,
-                          size: 18,
-                          color: selected
-                              ? AppTheme.primary
-                              : AppTheme.textSecondary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          tag,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: selected
-                                ? AppTheme.primary
-                                : AppTheme.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _notesController,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: 'ملاحظات (اختياري)',
-                hintStyle: const TextStyle(color: AppTheme.textSecondary),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.all(14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: AppTheme.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(
-                    color: AppTheme.primary,
-                    width: 1.5,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('احفظ حالتك'),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildFeelingCard(
+    BuildContext context,
     ({
       int level,
       String title,
@@ -291,6 +289,7 @@ class _SymptomCheckinSheetState extends State<SymptomCheckinSheet> {
       Color bg,
     }) opt,
   ) {
+    final c = context.nafasColors;
     final selected = _feelingLevel == opt.level;
     return InkWell(
       borderRadius: BorderRadius.circular(18),
@@ -299,10 +298,10 @@ class _SymptomCheckinSheetState extends State<SymptomCheckinSheet> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: c.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? AppTheme.primary : AppTheme.border,
+            color: selected ? c.accent : c.border,
             width: selected ? 1.8 : 1,
           ),
         ),
@@ -331,17 +330,14 @@ class _SymptomCheckinSheetState extends State<SymptomCheckinSheet> {
                   ),
                   Text(
                     opt.subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                    ),
+                    style: TextStyle(fontSize: 12, color: c.textSecondary),
                   ),
                 ],
               ),
             ),
             Icon(
               selected ? Icons.check_circle_rounded : Icons.circle_outlined,
-              color: selected ? AppTheme.primary : AppTheme.border,
+              color: selected ? c.accent : c.border,
               size: 24,
             ),
           ],

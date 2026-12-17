@@ -18,11 +18,11 @@ class AiInsightsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final riskColor = _riskColor(assessment.riskLevel);
-    final riskBg = _riskBg(assessment.riskLevel);
+    final c = context.nafasColors;
+    final riskColor = _riskColor(c, assessment.riskLevel);
+    final riskBg = _riskBg(c, assessment.riskLevel);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text('توصيات نَفَس')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
@@ -32,20 +32,20 @@ class AiInsightsScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppTheme.primaryLight,
+                color: c.primarySoft,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.auto_awesome, size: 15, color: AppTheme.primary),
-                  SizedBox(width: 6),
+                  Icon(Icons.auto_awesome, size: 15, color: c.accent),
+                  const SizedBox(width: 6),
                   Text(
                     'تقييم شخصي ذكي لحالتك',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primary,
+                      color: c.accent,
                     ),
                   ),
                 ],
@@ -56,9 +56,9 @@ class AiInsightsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: c.surface,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.border),
+              border: Border.all(color: c.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,11 +80,11 @@ class AiInsightsScreen extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'تقييم النهاردة',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppTheme.textSecondary,
+                            color: c.textSecondary,
                           ),
                         ),
                         Text(
@@ -108,41 +108,42 @@ class AiInsightsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          _buildDangerousHoursCard(),
+          _buildDangerousHoursCard(context),
           const SizedBox(height: 14),
-          _buildBestTimeCard(),
+          _buildBestTimeCard(context),
           const SizedBox(height: 14),
-          _buildSeasonalAdviceCard(),
+          _buildSeasonalAdviceCard(context),
           const SizedBox(height: 14),
-          _buildFactorsCard(),
+          _buildFactorsCard(context),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'معلومات إرشادية للمتابعة اليومية وليست بديلاً عن التشخيص الطبي.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+            style: TextStyle(fontSize: 11, color: c.textSecondary),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDangerousHoursCard() {
+  Widget _buildDangerousHoursCard(BuildContext context) {
+    final c = context.nafasColors;
     final hours = assessment.dangerousHours;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.schedule_rounded, color: AppTheme.dangerRed, size: 20),
-              SizedBox(width: 8),
-              Text(
+              Icon(Icons.schedule_rounded, color: c.danger, size: 20),
+              const SizedBox(width: 8),
+              const Text(
                 'أخطر ساعات اليوم',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
@@ -150,9 +151,9 @@ class AiInsightsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (hours.isEmpty)
-            const Text(
+            Text(
               'الحمد لله، مفيش ساعات متوقعة فيها خطر عالي على حالتك خلال الـ 24 ساعة الجاية.',
-              style: TextStyle(fontSize: 13, color: AppTheme.safeGreen),
+              style: TextStyle(fontSize: 13, color: c.safe),
             )
           else
             Wrap(
@@ -166,15 +167,15 @@ class AiInsightsScreen extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: AppTheme.dangerBg,
+                        color: c.dangerBg,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
                         h,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.dangerRed,
+                          color: c.danger,
                         ),
                       ),
                     ),
@@ -186,13 +187,14 @@ class AiInsightsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBestTimeCard() {
+  Widget _buildBestTimeCard(BuildContext context) {
+    final c = context.nafasColors;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
@@ -200,19 +202,19 @@ class AiInsightsScreen extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppTheme.primaryLight,
+              color: c.primarySoft,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.wb_sunny_outlined, color: AppTheme.primary),
+            child: Icon(Icons.wb_sunny_outlined, color: c.accent),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'أفضل وقت للخروج',
-                  style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                  style: TextStyle(fontSize: 12, color: c.textSecondary),
                 ),
                 Text(
                   assessment.bestTimeToGoOut,
@@ -227,15 +229,15 @@ class AiInsightsScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppTheme.safeBg,
+              color: c.safeBg,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text(
+            child: Text(
               'جودة جيدة',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.safeGreen,
+                color: c.safe,
               ),
             ),
           ),
@@ -244,22 +246,23 @@ class AiInsightsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildSeasonalAdviceCard() {
+  Widget _buildSeasonalAdviceCard(BuildContext context) {
+    final c = context.nafasColors;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.primaryLight,
+        color: c.primarySoft,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'النصيحة الموسمية والعملية',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
-              color: AppTheme.primary,
+              color: c.accent,
             ),
           ),
           const SizedBox(height: 6),
@@ -272,14 +275,15 @@ class AiInsightsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFactorsCard() {
+  Widget _buildFactorsCard(BuildContext context) {
+    final c = context.nafasColors;
     final extras = airResult.extras;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -293,11 +297,17 @@ class AiInsightsScreen extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _factorChip('AQI ${airResult.current.aqi}'),
-              _factorChip('رياح ${extras.windSpeed.toStringAsFixed(0)} كم/س'),
-              _factorChip('رطوبة ${extras.humidity}%'),
-              _factorChip('حرارة ${extras.temperature.toStringAsFixed(0)}°'),
-              _factorChip('الحالة: $conditionType'),
+              _factorChip(context, 'AQI ${airResult.current.aqi}'),
+              _factorChip(
+                context,
+                'رياح ${extras.windSpeed.toStringAsFixed(0)} كم/س',
+              ),
+              _factorChip(context, 'رطوبة ${extras.humidity}%'),
+              _factorChip(
+                context,
+                'حرارة ${extras.temperature.toStringAsFixed(0)}°',
+              ),
+              _factorChip(context, 'الحالة: $conditionType'),
             ],
           ),
         ],
@@ -305,13 +315,14 @@ class AiInsightsScreen extends StatelessWidget {
     );
   }
 
-  Widget _factorChip(String text) {
+  Widget _factorChip(BuildContext context, String text) {
+    final c = context.nafasColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.background,
+        color: c.background,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: c.border),
       ),
       child: Text(
         text,
@@ -320,15 +331,15 @@ class AiInsightsScreen extends StatelessWidget {
     );
   }
 
-  Color _riskColor(String level) => switch (level) {
-    DailyHealthAssessment.danger => AppTheme.dangerRed,
-    DailyHealthAssessment.caution => AppTheme.cautionAmber,
-    _ => AppTheme.safeGreen,
+  Color _riskColor(NafasColors c, String level) => switch (level) {
+    DailyHealthAssessment.danger => c.danger,
+    DailyHealthAssessment.caution => c.caution,
+    _ => c.safe,
   };
 
-  Color _riskBg(String level) => switch (level) {
-    DailyHealthAssessment.danger => AppTheme.dangerBg,
-    DailyHealthAssessment.caution => AppTheme.cautionBg,
-    _ => AppTheme.safeBg,
+  Color _riskBg(NafasColors c, String level) => switch (level) {
+    DailyHealthAssessment.danger => c.dangerBg,
+    DailyHealthAssessment.caution => c.cautionBg,
+    _ => c.safeBg,
   };
 }

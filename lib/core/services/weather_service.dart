@@ -14,8 +14,23 @@ class UserLocation {
 
   /// true لو بنستخدم إحداثيات القاهرة الافتراضية.
   final bool isFallback;
+  final String? locationName;
 
-  const UserLocation(this.latitude, this.longitude, {this.isFallback = false});
+  const UserLocation(
+    this.latitude,
+    this.longitude, {
+    this.isFallback = false,
+    this.locationName,
+  });
+
+  UserLocation copyWith({String? locationName}) {
+    return UserLocation(
+      latitude,
+      longitude,
+      isFallback: isFallback,
+      locationName: locationName ?? this.locationName,
+    );
+  }
 }
 
 class DailyForecast {
@@ -74,16 +89,35 @@ class WeatherService {
   final http.Client _client;
   final DatabaseHelper _db;
 
-  static const cairo = UserLocation(30.0444, 31.2357, isFallback: true);
+  static const cairo = UserLocation(
+    30.0444,
+    31.2357,
+    isFallback: true,
+    locationName: 'القاهرة (افتراضي)',
+  );
   static const _timeout = Duration(seconds: 15);
 
   // ---------------- Location ----------------
 
   /// بترجع موقع المستخدم، ولو الـ GPS مقفول أو الصلاحية مرفوضة
-  /// أو حصل أي خطأ بترجع القاهرة عشان التطبيق ما يقفش.
+  /// أو اتأخر أكتر من 6 ثواني بترجع القاهرة عشان التطبيق ما يقفش.
   Future<UserLocation> getUserLocation() async {
+    debugPrint('[WeatherService] Checking location...');
+    return _resolveLocation().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () {
+        debugPrint('[WeatherService] Location timeout -> fallback to Cairo');
+        return cairo;
+      },
+    );
+  }
+
+  Future<UserLocation> _resolveLocation() async {
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) return cairo;
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        debugPrint('[WeatherService] Location service disabled -> Cairo');
+        return cairo;
+      }
 
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
@@ -91,21 +125,30 @@ class WeatherService {
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
+        debugPrint('[WeatherService] Location permission denied -> Cairo');
         return cairo;
       }
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.low, // دقة المدينة كفاية لجودة الهوا
-          timeLimit: Duration(seconds: 10),
+          timeLimit: Duration(seconds: 5),
         ),
       );
+      debugPrint(
+        '[WeatherService] Got GPS: ${position.latitude}, ${position.longitude}',
+      );
       return UserLocation(position.latitude, position.longitude);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[WeatherService] GPS error ($e), trying lastKnown...');
       final last = await Geolocator.getLastKnownPosition().catchError(
         (_) => null,
       );
-      return last == null ? cairo : UserLocation(last.latitude, last.longitude);
+      if (last == null) {
+        debugPrint('[WeatherService] No lastKnown -> fallback to Cairo');
+        return cairo;
+      }
+      return UserLocation(last.latitude, last.longitude);
     }
   }
 
@@ -139,11 +182,21 @@ class WeatherService {
     debugPrint('[WeatherService] Weather URI: $weatherUri');
 
     final List<http.Response> responses;
+    late final String? resolvedName;
     try {
-      responses = await Future.wait([
+      final results = await Future.wait([
         _client.get(airUri).timeout(_timeout),
         _client.get(weatherUri).timeout(_timeout),
+        if (loc.isFallback)
+          Future.value(loc.locationName ?? 'القاهرة (افتراضي)')
+        else
+          fetchLocationName(loc.latitude, loc.longitude),
       ]);
+      responses = [
+        results[0] as http.Response,
+        results[1] as http.Response,
+      ];
+      resolvedName = results[2] as String;
     } on TimeoutException catch (e) {
       debugPrint('[WeatherService] TimeoutException: $e');
       throw const WeatherException('السيرفر اتأخر في الرد، جرّب تاني.');
@@ -224,9 +277,34 @@ class WeatherService {
     return AirQualityResult(
       current: current,
       next24Hours: next24,
-      location: loc,
+      location: loc.copyWith(locationName: resolvedName),
       extras: extras,
     );
+  }
+
+  Future<String> fetchLocationName(double lat, double lon) async {
+    try {
+      final uri = Uri.parse(
+        'https://api.bigdatacloud.net/data/reverse-geocode-client'
+        '?latitude=$lat&longitude=$lon&localityLanguage=ar',
+      );
+      final res = await _client.get(uri).timeout(const Duration(seconds: 5));
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final locality = (data['locality'] as String?)?.trim() ?? '';
+        final city = (data['city'] as String?)?.trim() ?? '';
+        final gov = (data['principalSubdivision'] as String?)?.trim() ?? '';
+
+        if (locality.isNotEmpty && city.isNotEmpty && locality != city) {
+          return '$locality، $city';
+        }
+        if (locality.isNotEmpty) return locality;
+        if (city.isNotEmpty) return city;
+        if (gov.isNotEmpty) return gov;
+      }
+    } catch (_) {}
+    return 'موقعك الحالي';
   }
 
   WeatherExtras _parseWeatherExtras(

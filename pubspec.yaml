@@ -44,6 +44,7 @@ dependencies:
   flutter_local_notifications: ^23.0.4
   google_fonts: ^8.2.1
   intl: ^0.20.3
+  flutter_bloc: ^9.1.2
 
 dev_dependencies:
   flutter_test:
